@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Proyectos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .project-card { transition: transform 0.2s; }
+        .project-card:hover { transform: translateY(-5px); cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-dark bg-primary mb-4 px-3">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">🚀 Mi Gestor de Proyectos</span>
+
+            <div class="d-flex align-items-center gap-3">
+                <span class="text-white fw-bold">
+                    Hola, {{ user.username|default:"Usuario" }}
+                </span>
+
+                <form action="{% url 'logout' %}" method="post" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        Cerrar Sesión 🚪
+                    </button>
+                </form>
+            </div>
+        </div>
+    </nav>
+
+   <div class="container">
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3 class="text-primary">💼 Mis Proyectos (Gestor)</h3>
+            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalCrear">
+                + Nuevo Proyecto
+            </button>
+        </div>
+
+        <div class="row mb-5" id="lista-mis-proyectos">
+            <div class="text-center p-3 text-muted">Cargando...</div>
+        </div>
+
+        <hr class="my-4"> <h3 class="text-secondary mb-3">🤝 Colaboraciones (Asignado)</h3>
+
+        <div class="row" id="lista-colaboraciones">
+            <div class="text-center p-3 text-muted">Cargando...</div>
+        </div>
+
+    </div>
+
+ <div class="modal fade" id="modalCrear" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Nuevo Proyecto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="form-crear">
+                    <div class="mb-3">
+                        <label>Nombre del Proyecto</label>
+                        <input type="text" id="nombre" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Descripción</label>
+                        <textarea id="descripcion" class="form-control" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label>Fecha Límite</label>
+                        <input type="date" id="fecha_limite" class="form-control" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="guardarProyecto()">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+
+<script>
+    // 1. VARIABLE GLOBAL
+    const USUARIO_ACTUAL = "{{ user.username }}";
+
+    // 2. INICIO
+    document.addEventListener('DOMContentLoaded', function() {
+        cargarProyectos();
+    });
+
+    // 3. FUNCIÓN PRINCIPAL: CARGAR PROYECTOS (DEBE ESTAR GLOBAL)
+    async function cargarProyectos() {
+        try {
+            const response = await fetch('/api/proyectos/');
+
+            if (!response.ok) {
+                throw new Error('Error al cargar');
+            }
+
+            const proyectos = await response.json();
+
+            // Obtenemos los dos contenedores
+            const contenedorMios = document.getElementById('lista-mis-proyectos');
+            const contenedorColab = document.getElementById('lista-colaboraciones');
+
+            // Limpiamos ambos
+            contenedorMios.innerHTML = '';
+            contenedorColab.innerHTML = '';
+
+            let hayMios = false;
+            let hayColab = false;
+
+            proyectos.forEach(p => {
+                // CREAMOS LA TARJETA HTML
+                const card = `
+                    <div class="col-md-4 mb-4">
+                        <div class="card project-card shadow-sm h-100">
+                            <div class="card-body" style="cursor: pointer;" onclick="window.location.href='/api/dashboard/' + ${p.id} + '/'">
+                                <div class="d-flex justify-content-between">
+                                    <h5 class="card-title text-primary">${p.nombre}</h5>
+                                    ${p.progreso ? `<small class="text-muted">${p.progreso}%</small>` : ''}
+                                </div>
+                                ${p.progreso ? `
+                                <div class="progress mt-1 mb-2" style="height: 5px;">
+                                    <div class="progress-bar bg-success" style="width: ${p.progreso}%"></div>
+                                </div>` : ''}
+
+                                <h6 class="card-subtitle mb-2 text-muted">Manager: ${p.manager}</h6>
+                                <p class="card-text text-truncate">${p.descripcion}</p>
+                            </div>
+
+                            <div class="card-footer bg-white border-top-0 d-flex justify-content-between align-items-center">
+                                <small class="text-muted">📅 ${p.fecha_limite}</small>
+
+                                ${p.manager === USUARIO_ACTUAL ?
+                                    // LA FUNCIÓN DEBE ESTAR DEFINIDA AFUERA
+                                    `<button class="btn btn-outline-secondary btn-sm" onclick="terminarProyecto(${p.id}, '${p.nombre}', event)" title="Archivar Proyecto">
+                                        🏁 Terminar
+                                    </button>`
+                                    : '<small class="text-info">Colaborador</small>'
+                                }
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                // LÓGICA DE SEPARACIÓN
+                if (p.manager === USUARIO_ACTUAL) {
+                    contenedorMios.innerHTML += card;
+                    hayMios = true;
+                } else {
+                    contenedorColab.innerHTML += card;
+                    hayColab = true;
+                }
+            });
+
+            // MENSAJES SI ESTÁN VACÍOS
+            if (!hayMios) {
+                contenedorMios.innerHTML = '<div class="col-12"><p class="alert alert-light text-center border">No has creado proyectos todavía.</p></div>';
+            }
+            if (!hayColab) {
+                contenedorColab.innerHTML = '<div class="col-12"><p class="text-muted ms-2">No tienes colaboraciones activas.</p></div>';
+            }
+
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    }
+
+    // 4. FUNCIÓN GUARDAR PROYECTO (CREAR)
+    async function guardarProyecto() {
+        const datos = {
+            nombre: document.getElementById('nombre').value,
+            descripcion: document.getElementById('descripcion').value,
+            fecha_limite: document.getElementById('fecha_limite').value
+        };
+
+        try {
+            const response = await fetch('/api/proyectos/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify(datos)
+            });
+
+            if (response.ok) {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('modalCrear'));
+                modal.hide();
+                document.getElementById('form-crear').reset();
+                cargarProyectos();
+            } else {
+                alert('Error al guardar. Verifica los datos.');
+            }
+        } catch (error) {
+            console.error(error);
+            alert('Error de conexión');
+        }
+    }
+
+
+    // 5. FUNCIÓN TERMINAR PROYECTO (ARCHIVAR) - ¡DEBE ESTAR EN ÁMBITO GLOBAL!
+    async function terminarProyecto(id, nombre, event) {
+        // Detiene la propagación del evento para que no se active el clic del div padre
+        event.stopPropagation();
+
+        if (!confirm(`¿Archivar el proyecto "${nombre}"? \nDesaparecerá de la lista activa.`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/proyectos/${id}/`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({ estado: 'terminado' })
+            });
+
+            if (response.ok) {
+                // Recargar la lista para que desaparezca visualmente
+                cargarProyectos();
+            } else {
+                alert('Error al archivar el proyecto.');
+            }
+        } catch (error) {
+            console.error(error);
+            alert('Error de conexión');
+        }
+    }
+
+    // 6. FUNCIÓN AUXILIAR (DEBE ESTAR EN ÁMBITO GLOBAL)
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+</script>
+</body>
+</html>

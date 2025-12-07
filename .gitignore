@@ -1,0 +1,15 @@
+# Base de datos (CONTIENE CONTRASEÑAS - NO SUBIR)
+db.sqlite3
+
+# Entorno virtual (Pesa mucho y no sirve en otras PC)
+.venv/
+venv/
+env/
+
+# Archivos compilados y temporales
+__pycache__/
+*.py[cod]
+
+# Configuración de tu editor (Es personal)
+.idea/
+.vscode/
